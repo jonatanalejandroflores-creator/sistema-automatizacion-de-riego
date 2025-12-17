@@ -1,0 +1,117 @@
+// Sketch de riego automático para Arduino UNO
+
+const int SENSOR_PIN = A0;        // sensor de humedad (analógico)
+const int RELAY_PIN  = 8;         // módulo relé (activo HIGH/LOW según tu relé)
+const int BUTTON_PIN = 2;         // botón manual (pullup)
+
+const int SAMPLES = 8;            // promedio de lecturas
+int moistureThreshold = 600;      // umbral analógico -> calibrar (valor más alto = más seco)
+
+const unsigned long PUMP_MAX_RUN = 2UL * 60UL * 1000UL;     // tiempo máximo de riego por ciclo (ms)
+const unsigned long MIN_INTERVAL = 4UL * 60UL * 60UL * 1000UL; // intervalo mínimo entre riegos automáticos (ms)
+
+bool pumpOn = false;
+unsigned long pumpStart = 0;
+unsigned long lastAutoWater = 0;
+
+unsigned long lastButtonChange = 0;
+bool lastButtonState = HIGH;
+const unsigned long DEBOUNCE = 50;
+
+void setup() {
+  pinMode(RELAY_PIN, OUTPUT);
+  digitalWrite(RELAY_PIN, LOW); // ajusta si tu relé es activo LOW/ HIGH
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  Serial.begin(9600);
+}
+
+int readMoisture() {
+  long sum = 0;
+  for (int i = 0; i < SAMPLES; ++i) {
+    sum += analogRead(SENSOR_PIN);
+    delay(10);
+  }
+  return sum / SAMPLES;
+}
+
+void startPump() {
+  digitalWrite(RELAY_PIN, HIGH); // activa relé (cambiar si es activo LOW)
+  pumpOn = true;
+  pumpStart = millis();
+  Serial.println("Bomba: ON");
+}
+
+void stopPump() {
+  digitalWrite(RELAY_PIN, LOW); // desactiva relé
+  pumpOn = false;
+  lastAutoWater = millis();
+  Serial.println("Bomba: OFF");
+}
+
+void loop() {
+  unsigned long now = millis();
+
+  // Lectura de humedad
+  int moisture = readMoisture();
+  Serial.print("Humedad (analógico): ");
+  Serial.println(moisture);
+
+  // Botón manual (pullup)
+  bool btn = digitalRead(BUTTON_PIN);
+  if (btn != lastButtonState && (now - lastButtonChange) > DEBOUNCE) {
+    lastButtonChange = now;
+    lastButtonState = btn;
+    if (btn == LOW) { // pulsado
+      if (!pumpOn) startPump();
+      else stopPump();
+    }
+  }
+
+  // Lógica automática: si está seco y ya pasó el intervalo, arrancar
+  if (!pumpOn && (moisture > moistureThreshold) && (now - lastAutoWater > MIN_INTERVAL)) {
+    startPump();
+  }
+
+  // Apagar si alcanza humedad o excede tiempo máximo
+  if (pumpOn) {
+    if (moisture <= moistureThreshold) {
+      stopPump(); // suficiente agua
+    } else if (now - pumpStart >= PUMP_MAX_RUN) {
+      stopPump(); // tiempo máximo alcanzado
+    }
+  }
+
+  delay(1000);
+}
+
+void setup() {
+  // Inicializar el pin 13 como salida para un LED
+  pinMode(13, OUTPUT);
+
+  // Iniciar comunicación serial a 9600 baudios
+  Serial.begin(9600);
+
+  // Mensaje inicial que se muestra una sola vez en el monitor serial
+  Serial.println("¡Configuración completada!");
+}
+
+void loop() {
+  // El código principal va aquí, en un bucle infinito
+  digitalWrite(13, HIGH); // Enciende el LED
+  delay(1000);
+  digitalWrite(13, LOW);  // Apaga el LED
+  delay(1000);
+}
+
+  
+void loop() {
+  // The main code that runs repeatedly goes here.
+}
+
+
+}
+
+void loop() {
+  // put your main code here, to run repeatedly:
+
+}
